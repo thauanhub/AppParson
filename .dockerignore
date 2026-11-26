@@ -1,0 +1,8 @@
+.git
+.history
+.abacusia
+.env
+sqlite-data.json
+**/__pycache__
+**/*.py[cod]
+ic/db.sqlite3

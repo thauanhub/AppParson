@@ -1,2 +1,6 @@
 .history
 .abacusia
+.env
+sqlite-data.json
+.neon
+node_modules/
