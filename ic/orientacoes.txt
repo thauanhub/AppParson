@@ -65,7 +65,8 @@ senha: 12345678.
 
 ====================================================================================================================================
 11/09
- - Deixar a coluna test_case_generator do mesmo padrão do mt, com a def generator e a lista de argumentos;
+
+
   (def create_userlog_error(sender, instance, created, **kwargs):
     if instance.outcome == 'F' and instance.console != '':
         clean_errors = []
@@ -115,3 +116,14 @@ senha: 12345678.
  - Ajeitar o UserLogError
 
  - Ajeitar problemas sem solution no modulo de parsons
+
+================================================================================================
+13/11
+
+- Deixar a coluna test_case_generator do mesmo padrão do mt, com a def generator e a lista de argumentos;
+
+- Adicionar os erros na tabela userlogerror para cada userlog id que tiver um erro (o mesmo userlog id pode ter mais de um erro e não repetir os msms erros se o caso de teste der o mesmo erro)
+
+- Tirar o campo faded_id
+
+- Mudar o banco de sqlite para postgresql (rodar um docker no meu computador com o postgresql(pysql))
