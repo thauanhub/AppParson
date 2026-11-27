@@ -4,7 +4,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.http import JsonResponse, HttpResponse
 from django.contrib.auth.forms import UserCreationForm
-from parsons.models import Problem, Solution, Language
+from parsons.models import Problem, Solution, Language, UserLogError
 from parsons.get_problem import LOGGER, get_problem
 from django.contrib.auth.decorators import login_required
 from .forms import UserLogForm
@@ -29,7 +29,8 @@ def resolver_parsons(request, problem_id):
     linhas_originais = problema.options.splitlines()
     linhas_embaralhadas = []
     
-    solution = Solution.objects.filter(problem__id=problem_id).first()
+    solution = Solution.objects.filter(
+        problem_id=problem_id, ignore=False).first()
     linhas_solucao = []
     gabarito = []
     if solution:
@@ -61,7 +62,10 @@ def resolver_parsons(request, problem_id):
         'problema': problema,
         'problem': problema,
         'linhas_embaralhadas': linhas_embaralhadas,
-        'gabarito_json': json.dumps(gabarito) # Envia o novo formato para o JS
+        'gabarito_json': json.dumps(gabarito), # Envia o novo formato para o JS
+        'test_case_generator': problema.test_case_generator or '',
+        'reference_solution': solution.content if solution else '',
+        'reference_header': solution.header if solution else '',
     }
     return render(request, 'parsons.html', context)
 
@@ -171,6 +175,35 @@ def save_user_log(request):
             except Exception:
                 pass
         log.save()
+
+        errors = []
+        raw_errors = request.POST.get('errors')
+        if raw_errors:
+            try:
+                parsed_errors = json.loads(raw_errors)
+                if isinstance(parsed_errors, list):
+                    errors.extend(str(error) for error in parsed_errors)
+                elif parsed_errors:
+                    errors.append(str(parsed_errors))
+            except (TypeError, json.JSONDecodeError):
+                errors.append(raw_errors)
+
+        for raw_error in request.POST.getlist('errors[]'):
+            if raw_error:
+                errors.append(raw_error)
+
+        if not errors and log.outcome == 'F' and log.console:
+            console_error = log.console.strip()
+            if console_error:
+                errors.append(console_error)
+
+        for error_text in dict.fromkeys(errors):
+            error_text = error_text.strip()
+            if error_text:
+                UserLogError.objects.get_or_create(
+                    userlog=log,
+                    error=error_text[:255],
+                )
         return JsonResponse({'status': 'success'})
     LOGGER.debug("Log failed: %s", form.errors)
     return JsonResponse({'status': 'failed', 'errors': form.errors})

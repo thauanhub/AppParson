@@ -16,6 +16,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+<script src="{% static 'js/test_case_runner.js' %}"></script>
 
 <style>
   .parsons-container {
@@ -507,6 +508,10 @@
   </div>
 </div>
 
+{{ test_case_generator|json_script:"test-case-generator-data" }}
+{{ reference_solution|json_script:"reference-solution-data" }}
+{{ reference_header|json_script:"reference-header-data" }}
+
 <script>
   // Função para mudar indentação via botões
   function mudarIndentacao(botao, delta) {
@@ -524,7 +529,15 @@
 
   const blocos = {{ blocos_json|safe }};
   const gabaritoOriginal = {{ gabarito_json|safe }};
-  const testes = {{ testes_json|safe }};
+  const testes = JSON.parse(
+    document.getElementById('test-case-generator-data').textContent
+  );
+  const referenceSolution = JSON.parse(
+    document.getElementById('reference-solution-data').textContent
+  );
+  const referenceHeader = JSON.parse(
+    document.getElementById('reference-header-data').textContent
+  );
   let editorCodigo;
 
   function criarBloco(bloco) {
@@ -677,6 +690,29 @@
         ? `${chamada} retornou ${valorObtido}`
         : `${chamada} retornou ${valorObtido}\n${chamada} retorna ${resultado.esperado || 'um valor válido'}${resultado.erro ? '\n' + resultado.erro : ''}`;
       saida.appendChild(linha);
+    });
+  }
+
+  function salvarLogTestes(outcome, errors, hits) {
+    $.ajax({
+      type: 'POST',
+      url: '{% url "savelog" %}',
+      data: {
+        'problem': {{ problema.id }},
+        'solution': codigoGerado(),
+        'solution_lines': editorCodigo ? editorCodigo.lineCount() : 0,
+        'console': document.getElementById('saida-codigo').innerText,
+        'test_case_hits': hits,
+        'language': '',
+        'outcome': outcome,
+        'error_type': outcome === 'F' ? 'C' : '',
+        'seconds_in_code': 0,
+        'seconds_to_begin': 0,
+        'seconds_in_page': 0,
+        'errors': JSON.stringify(errors),
+        'csrfmiddlewaretoken': '{{ csrf_token }}'
+      },
+      dataType: 'json'
     });
   }
 
@@ -852,9 +888,33 @@
       return;
     }
 
-    executarTestes().then(resultados => {
+    const executar = /^\s*def\s+generate\s*\(/m.test(testes)
+      ? ParsonsTestCaseRunner.run({
+        generator: testes,
+        student: codigoGerado(),
+        solution: referenceSolution,
+        header: referenceHeader,
+      })
+      : executarTestes();
+
+    executar.then(resultados => {
       mostrarResultados(resultados);
       const passou = resultados.every(resultado => resultado.sucesso);
+      const errosUnicos = [...new Set(resultados
+        .filter(resultado => !resultado.sucesso)
+        .map(resultado => resultado.erro ||
+          `${resultado.chamada || resultado.descricao}: retornou ${
+            resultado.resultado || 'nenhum resultado'
+          }; esperava ${resultado.esperado || 'um valor válido'}`
+        )
+        .filter(Boolean))];
+
+      salvarLogTestes(
+        passou ? 'P' : 'F',
+        errosUnicos,
+        resultados.filter(resultado => resultado.sucesso).length
+      );
+
       if (passou) {
         divMensagem.innerHTML = '<strong>Resposta correta.</strong> Todos os testes passaram.';
         divMensagem.classList.add('sucesso', 'show');
@@ -866,6 +926,7 @@
       document.getElementById('saida-codigo').textContent = error.toString();
       divMensagem.innerHTML = '<strong>Erro ao executar os testes.</strong> ' + error.toString();
       divMensagem.classList.add('erro', 'show');
+      salvarLogTestes('F', [error.toString()], 0);
     });
   }
 </script>

@@ -84,13 +84,17 @@ def parsons_faded_problem(request, problem_id):
     problema = get_object_or_404(
         Problem, id=problem_id, question_type='F')
     blocos = _normalizar_blocos(problema)
+    solution = Solution.objects.filter(
+        problem=problema, ignore=False).first()
 
     context = {
         'title': 'Parsons Faded',
         'problema': problema,
         'blocos_json': json.dumps(blocos),
         'gabarito_json': json.dumps(_gabarito(blocos)),
-        'testes_json': json.dumps(problema.test_case_generator or ''),
+        'test_case_generator': problema.test_case_generator or '',
+        'reference_solution': solution.content if solution else '',
+        'reference_header': solution.header if solution else '',
         'problemas_disponiveis': Problem.objects.filter(
             question_type='F').order_by('id'),
     }
