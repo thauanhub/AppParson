@@ -76,16 +76,13 @@ def _gabarito(blocos):
 
 @login_required
 def parsons_faded_home(request):
-    problemas = Problem.objects.filter(question_type='F').order_by('faded_id', 'id')
+    problemas = Problem.objects.filter(question_type='F').order_by('id')
     return render(request, 'parsons_faded_home.html', {'problemas': problemas})
 
 @login_required
 def parsons_faded_problem(request, problem_id):
-    problema = Problem.objects.filter(
-        question_type='F', faded_id=problem_id).first()
-    if problema is None:
-        problema = get_object_or_404(
-            Problem, id=problem_id, question_type='F')
+    problema = get_object_or_404(
+        Problem, id=problem_id, question_type='F')
     blocos = _normalizar_blocos(problema)
 
     context = {
@@ -95,6 +92,6 @@ def parsons_faded_problem(request, problem_id):
         'gabarito_json': json.dumps(_gabarito(blocos)),
         'testes_json': json.dumps(problema.test_case_generator or ''),
         'problemas_disponiveis': Problem.objects.filter(
-            question_type='F').order_by('faded_id', 'id'),
+            question_type='F').order_by('id'),
     }
     return render(request, 'parsons_faded.html', context)
