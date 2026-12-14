@@ -665,13 +665,14 @@
           resultado: execucao.resultado,
         });
       } catch (error) {
+        const erroExecucao = error.toString();
         resultados.push({
           sucesso: false,
           descricao: teste.descricao,
           chamada: teste.chamada,
           esperado: teste.esperado,
           resultado: error.resultado || '',
-          erro: error.toString(),
+          erro: erroExecucao.includes('AssertionError') ? '' : erroExecucao,
         });
       }
     }
@@ -701,11 +702,11 @@
         'problem': {{ problema.id }},
         'solution': codigoGerado(),
         'solution_lines': editorCodigo ? editorCodigo.lineCount() : 0,
-        'console': document.getElementById('saida-codigo').innerText,
+        'console': errors.join('\n'),
         'test_case_hits': hits,
         'language': '',
         'outcome': outcome,
-        'error_type': outcome === 'F' ? 'C' : '',
+        'error_type': outcome === 'F' && errors.length ? 'C' : '',
         'seconds_in_code': 0,
         'seconds_to_begin': 0,
         'seconds_in_page': 0,
@@ -901,12 +902,9 @@
       mostrarResultados(resultados);
       const passou = resultados.every(resultado => resultado.sucesso);
       const errosUnicos = [...new Set(resultados
-        .filter(resultado => !resultado.sucesso)
-        .map(resultado => resultado.erro ||
-          `${resultado.chamada || resultado.descricao}: retornou ${
-            resultado.resultado || 'nenhum resultado'
-          }; esperava ${resultado.esperado || 'um valor válido'}`
-        )
+        .filter(resultado =>
+          resultado.erro && !resultado.erro.includes('AssertionError'))
+        .map(resultado => `${resultado.chamada || resultado.descricao}: ${resultado.erro}`)
         .filter(Boolean))];
 
       salvarLogTestes(
@@ -926,7 +924,7 @@
       document.getElementById('saida-codigo').textContent = error.toString();
       divMensagem.innerHTML = '<strong>Erro ao executar os testes.</strong> ' + error.toString();
       divMensagem.classList.add('erro', 'show');
-      salvarLogTestes('F', [error.toString()], 0);
+      salvarLogTestes('S', [], 0);
     });
   }
 </script>
