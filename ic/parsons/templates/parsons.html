@@ -8,6 +8,9 @@
   href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
 />
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+<script src="{% static 'js/test_case_runner.js' %}"></script>
 
 <style>
   .parsons-container {
@@ -328,6 +331,10 @@
   </div>
 </div>
 
+{{ test_case_generator|json_script:"test-case-generator-data" }}
+{{ reference_solution|json_script:"reference-solution-data" }}
+{{ reference_header|json_script:"reference-header-data" }}
+
 <script>
   // Função para mudar indentação via botões
   function mudarIndentacao(botao, delta) {
@@ -394,6 +401,55 @@
   });
 
   const gabaritoOriginal = {{ gabarito_json| safe }};
+  const testCaseGenerator = JSON.parse(
+    document.getElementById('test-case-generator-data').textContent
+  );
+  const referenceSolution = JSON.parse(
+    document.getElementById('reference-solution-data').textContent
+  );
+  const referenceHeader = JSON.parse(
+    document.getElementById('reference-header-data').textContent
+  );
+
+  function codigoAluno() {
+    return [...document.querySelectorAll('#area-solucao .linha-codigo')]
+      .map(elemento =>
+        '    '.repeat(parseInt(elemento.getAttribute('data-indent')) || 0) +
+        elemento.getAttribute('data-codigo')
+      )
+      .join('\n');
+  }
+
+  function validarComCasosGerados() {
+    const codigo = codigoAluno();
+    ParsonsTestCaseRunner.run({
+      generator: testCaseGenerator,
+      student: codigo,
+      solution: referenceSolution,
+      header: referenceHeader,
+    }).then(resultados => {
+      const passou = resultados.every(resultado => resultado.sucesso);
+      const erros = resultados
+        .filter(resultado => !resultado.sucesso)
+        .map(resultado => resultado.erro ||
+          `${resultado.chamada}: esperado ${resultado.esperado}, recebido ${resultado.resultado}`
+        );
+      const divMensagem = document.getElementById('mensagem');
+      divMensagem.textContent = resultados.map(resultado =>
+        `${resultado.chamada}: ${resultado.sucesso ? 'correto' : 'esperado ' + resultado.esperado + ', recebido ' + resultado.resultado}`
+      ).join('\n');
+      divMensagem.classList.remove('show', 'sucesso', 'erro');
+      divMensagem.classList.add(passou ? 'sucesso' : 'erro', 'show');
+      save_log(passou ? 'P' : 'F', 0, 0, 0,
+        resultados.filter(resultado => resultado.sucesso).length, erros, 'C');
+    }).catch(error => {
+      const divMensagem = document.getElementById('mensagem');
+      divMensagem.textContent = 'Erro ao executar os casos de teste: ' + error;
+      divMensagem.classList.remove('show', 'sucesso', 'erro');
+      divMensagem.classList.add('erro', 'show');
+      save_log('F', 0, 0, 0, 0, [String(error)], 'C');
+    });
+  }
 
   function validarResposta() {
     const elementosSolucao = document.getElementById('area-solucao').querySelectorAll('.linha-codigo');
@@ -409,6 +465,11 @@
     const divMensagem = document.getElementById('mensagem');
     divMensagem.classList.remove('show', 'sucesso', 'erro');
 
+    if (/^\s*def\s+generate\s*\(/m.test(testCaseGenerator)) {
+      validarComCasosGerados();
+      return;
+    }
+
     setTimeout(() => {
       const passou = JSON.stringify(respostaAluno) === JSON.stringify(gabaritoOriginal);
       if (passou) {
@@ -418,14 +479,21 @@
         divMensagem.innerHTML = "<strong>Estrutura incorreta.</strong> Verifique a ordem das linhas e a indentação!";
         divMensagem.classList.add('erro', 'show');
       }
-      save_log(passou ? 'P' : 'F', 0, 0, 0, 0);
+      save_log(
+        passou ? 'P' : 'F',
+        0,
+        0,
+        0,
+        0,
+        passou ? [] : ['Erro de ordenação ou indentação']
+      );
     }, 50);
   }
 </script>
 {% endblock %} {% block javascript %}
 <script>
 
-  function save_log(outcome, seconds_in_code, seconds_to_begin, seconds_in_page, hits){
+  function save_log(outcome, seconds_in_code, seconds_to_begin, seconds_in_page, hits, errors = [], error_type = 'O') {
 
       {% if problem.question_type == "M" %}{% for option in options %}
       if (document.getElementById("o{{forloop.counter}}").checked) {
@@ -457,10 +525,11 @@
               'solution': $('#text').val(),
               'solution_lines': 0,
               {% elif problem.question_type == "P" %}
-              'solution': '',
+              'solution': codigoAluno(),
               'solution_lines': 0,
               'console': '',
-              'error_type': outcome === 'F' ? 'O' : '',
+              'error_type': outcome === 'F' ? error_type : '',
+              'errors': JSON.stringify(errors),
               {% endif %}
               'outcome': outcome,
               'seconds_in_code': seconds_in_code,

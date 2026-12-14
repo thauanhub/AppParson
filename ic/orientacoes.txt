@@ -115,3 +115,11 @@ senha: 12345678.
  - Ajeitar o UserLogError
 
  - Ajeitar problemas sem solution no modulo de parsons
+
+=========================================================================================
+
+ - Resposta inválida não é erro, só é erro quando o código não executar.
+
+ - Testar userlogerror, adicionando só uma vez(quando o erro é repetido) e correto
+
+ - Começar o implementar o Parsons (normal) no machine teaching

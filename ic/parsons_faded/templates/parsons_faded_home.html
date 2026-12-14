@@ -14,8 +14,8 @@
     {% for problema in problemas %}
     <li>
       <a
-        href="{% url 'parsons_faded_problem' problema.faded_id|default:problema.id %}"
-        >{{ problema.faded_id|default:problema.id }} - {{ problema.title }}</a
+        href="{% url 'parsons_faded_problem' problema.id %}"
+        >{{ problema.id }} - {{ problema.title }}</a
       >
     </li>
     {% endfor %}
