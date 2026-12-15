@@ -429,11 +429,11 @@
       header: referenceHeader,
     }).then(resultados => {
       const passou = resultados.every(resultado => resultado.sucesso);
-      const erros = resultados
+      const erros = [...new Set(resultados
         .filter(resultado => !resultado.sucesso)
-        .map(resultado => resultado.erro ||
-          `${resultado.chamada}: esperado ${resultado.esperado}, recebido ${resultado.resultado}`
-        );
+        .map(resultado => resultado.erro)
+        .map(normalizarErroExecucao)
+        .filter(Boolean))];
       const divMensagem = document.getElementById('mensagem');
       divMensagem.textContent = resultados.map(resultado =>
         `${resultado.chamada}: ${resultado.sucesso ? 'correto' : 'esperado ' + resultado.esperado + ', recebido ' + resultado.resultado}`
@@ -441,14 +441,20 @@
       divMensagem.classList.remove('show', 'sucesso', 'erro');
       divMensagem.classList.add(passou ? 'sucesso' : 'erro', 'show');
       save_log(passou ? 'P' : 'F', 0, 0, 0,
-        resultados.filter(resultado => resultado.sucesso).length, erros, 'C');
+        resultados.filter(resultado => resultado.sucesso).length, erros, 'C',
+        erros.length > 0);
     }).catch(error => {
       const divMensagem = document.getElementById('mensagem');
       divMensagem.textContent = 'Erro ao executar os casos de teste: ' + error;
       divMensagem.classList.remove('show', 'sucesso', 'erro');
       divMensagem.classList.add('erro', 'show');
-      save_log('F', 0, 0, 0, 0, [String(error)], 'C');
+      save_log('F', 0, 0, 0, 0, [normalizarErroExecucao(error)], 'C', true);
     });
+  }
+
+  function normalizarErroExecucao(error) {
+    return String(error).split(/\r?\n/, 1)[0].trim()
+      .replace(/\s+on line \d+$/i, '');
   }
 
   function validarResposta() {
@@ -493,7 +499,7 @@
 {% endblock %} {% block javascript %}
 <script>
 
-  function save_log(outcome, seconds_in_code, seconds_to_begin, seconds_in_page, hits, errors = [], error_type = 'O') {
+  function save_log(outcome, seconds_in_code, seconds_to_begin, seconds_in_page, hits, errors = [], error_type = 'O', execution_failed = false) {
 
       {% if problem.question_type == "M" %}{% for option in options %}
       if (document.getElementById("o{{forloop.counter}}").checked) {
@@ -530,6 +536,7 @@
               'console': '',
               'error_type': outcome === 'F' ? error_type : '',
               'errors': JSON.stringify(errors),
+              'execution_failed': execution_failed,
               {% endif %}
               'outcome': outcome,
               'seconds_in_code': seconds_in_code,

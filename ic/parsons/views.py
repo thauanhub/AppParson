@@ -1,5 +1,6 @@
 import random
 import json
+import re
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.http import JsonResponse, HttpResponse
@@ -176,33 +177,42 @@ def save_user_log(request):
                 pass
         log.save()
 
-        errors = []
-        raw_errors = request.POST.get('errors')
-        if raw_errors:
-            try:
-                parsed_errors = json.loads(raw_errors)
-                if isinstance(parsed_errors, list):
-                    errors.extend(str(error) for error in parsed_errors)
-                elif parsed_errors:
-                    errors.append(str(parsed_errors))
-            except (TypeError, json.JSONDecodeError):
-                errors.append(raw_errors)
+        execution_failed = (
+            request.POST.get('execution_failed', '').lower() == 'true'
+        )
+        if log.outcome == 'F' and execution_failed:
+            errors = []
+            raw_errors = request.POST.get('errors')
+            if raw_errors:
+                try:
+                    parsed_errors = json.loads(raw_errors)
+                    if isinstance(parsed_errors, list):
+                        errors.extend(str(error) for error in parsed_errors)
+                    elif parsed_errors:
+                        errors.append(str(parsed_errors))
+                except (TypeError, json.JSONDecodeError):
+                    errors.append(raw_errors)
 
-        for raw_error in request.POST.getlist('errors[]'):
-            if raw_error:
-                errors.append(raw_error)
+            errors.extend(
+                error for error in request.POST.getlist('errors[]') if error
+            )
+            if not errors and log.console:
+                errors.append(log.console)
 
-        if not errors and log.outcome == 'F' and log.console:
-            console_error = log.console.strip()
-            if console_error:
-                errors.append(console_error)
-
-        for error_text in dict.fromkeys(errors):
-            error_text = error_text.strip()
-            if error_text:
+            normalized_errors = dict.fromkeys(
+                re.sub(
+                    r'\s+on line \d+$',
+                    '',
+                    error.strip().splitlines()[0].strip(),
+                    flags=re.IGNORECASE,
+                )[:255]
+                for error in errors
+                if error and error.strip()
+            )
+            for error_text in normalized_errors:
                 UserLogError.objects.get_or_create(
                     userlog=log,
-                    error=error_text[:255],
+                    error=error_text,
                 )
         return JsonResponse({'status': 'success'})
     LOGGER.debug("Log failed: %s", form.errors)

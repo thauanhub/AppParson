@@ -651,6 +651,11 @@
       });
   }
 
+  function normalizarErroExecucao(error) {
+    return String(error).split(/\r?\n/, 1)[0].trim()
+      .replace(/\s+on line \d+$/i, '');
+  }
+
   async function executarTestes() {
     const resultados = [];
     const codigoAluno = editorCodigo.getValue();
@@ -665,7 +670,7 @@
           resultado: execucao.resultado,
         });
       } catch (error) {
-        const erroExecucao = error.toString();
+        const erroExecucao = normalizarErroExecucao(error);
         resultados.push({
           sucesso: false,
           descricao: teste.descricao,
@@ -694,7 +699,7 @@
     });
   }
 
-  function salvarLogTestes(outcome, errors, hits) {
+  function salvarLogTestes(outcome, errors, hits, executionFailed = false) {
     $.ajax({
       type: 'POST',
       url: '{% url "savelog" %}',
@@ -711,6 +716,7 @@
         'seconds_to_begin': 0,
         'seconds_in_page': 0,
         'errors': JSON.stringify(errors),
+        'execution_failed': executionFailed,
         'csrfmiddlewaretoken': '{{ csrf_token }}'
       },
       dataType: 'json'
@@ -904,13 +910,14 @@
       const errosUnicos = [...new Set(resultados
         .filter(resultado =>
           resultado.erro && !resultado.erro.includes('AssertionError'))
-        .map(resultado => `${resultado.chamada || resultado.descricao}: ${resultado.erro}`)
+        .map(resultado => normalizarErroExecucao(resultado.erro))
         .filter(Boolean))];
 
       salvarLogTestes(
         passou ? 'P' : 'F',
         errosUnicos,
-        resultados.filter(resultado => resultado.sucesso).length
+        resultados.filter(resultado => resultado.sucesso).length,
+        errosUnicos.length > 0
       );
 
       if (passou) {
@@ -924,7 +931,7 @@
       document.getElementById('saida-codigo').textContent = error.toString();
       divMensagem.innerHTML = '<strong>Erro ao executar os testes.</strong> ' + error.toString();
       divMensagem.classList.add('erro', 'show');
-      salvarLogTestes('S', [], 0);
+      salvarLogTestes('F', [normalizarErroExecucao(error)], 0, true);
     });
   }
 </script>
