@@ -117,13 +117,10 @@ senha: 12345678.
 
  - Ajeitar problemas sem solution no modulo de parsons
 
-================================================================================================
-13/11
+=========================================================================================
 
-- Deixar a coluna test_case_generator do mesmo padrão do mt, com a def generator e a lista de argumentos;
+ - Resposta inválida não é erro, só é erro quando o código não executar.
 
-- Adicionar os erros na tabela userlogerror para cada userlog id que tiver um erro (o mesmo userlog id pode ter mais de um erro e não repetir os msms erros se o caso de teste der o mesmo erro)
+ - Testar userlogerror, adicionando só uma vez(quando o erro é repetido) e correto
 
-- Tirar o campo faded_id
-
-- Mudar o banco de sqlite para postgresql (rodar um docker no meu computador com o postgresql(pysql))
+ - Começar o implementar o Parsons (normal) no machine teaching
